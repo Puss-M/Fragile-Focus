@@ -3,6 +3,7 @@ package com.glassheart.fragilefocus.monitoring
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.app.AppOpsManager
+import android.os.SystemClock
 import android.os.PowerManager
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class UsageStatsPoller @Inject constructor(
     val currentApp: StateFlow<String?> = _currentApp.asStateFlow()
     
     private var isPolling = false
+    private var lastPollElapsed = 0L
     
     /**
      * 开始轮询
@@ -65,7 +67,10 @@ class UsageStatsPoller @Inject constructor(
         val time = System.currentTimeMillis()
         val usageEvents = usageStatsManager.queryEvents(time - TIME_WINDOW_MS, time) ?: return null
         
-        var foregroundApp: String? = _currentApp.value
+        // A suspended process may have missed the exit event outside the query window.
+        val elapsed = SystemClock.elapsedRealtime()
+        var foregroundApp: String? = if (elapsed - lastPollElapsed <= TIME_WINDOW_MS) _currentApp.value else null
+        lastPollElapsed = elapsed
         
         while (usageEvents.hasNextEvent()) {
             val event = UsageEvents.Event()

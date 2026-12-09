@@ -19,6 +19,11 @@ jobs:
           java-version: "17"
       # ubuntu runner 自带 Android SDK（含 compileSdk 34 所需组件），无需额外 setup-android
       - uses: gradle/actions/setup-gradle@v4   # 缓存 ~/.gradle，Gradle 版本由已提交的 wrapper 决定
+      - name: Check observed foreground transitions
+        run: |
+          mkdir -p build/observation-check
+          javac -d build/observation-check app/src/main/java/com/glassheart/fragilefocus/monitoring/ForegroundObservation.java tests/ForegroundObservationCheck.java
+          java -cp build/observation-check ForegroundObservationCheck
       - run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
