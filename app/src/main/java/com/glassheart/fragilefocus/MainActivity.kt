@@ -24,6 +24,8 @@ import com.glassheart.fragilefocus.ui.theme.FragileFocusTheme
 
 class MainActivity : ComponentActivity() {
     
+    private var hasUsageStatsPermission by mutableStateOf(false)
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* 处理通知权限结果 */ }
@@ -32,7 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         
         // 请求通知权限 (Android 13+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         
@@ -42,17 +44,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    var hasUsageStatsPermission by remember { 
-                        mutableStateOf(checkUsageStatsPermission()) 
-                    }
-                    
                     if (hasUsageStatsPermission) {
-                        MainScreen()
+                        MainScreen(onOpenSettings = ::openUsageStatsSettings)
                     } else {
                         PermissionScreen(
-                            onPermissionGranted = {
-                                hasUsageStatsPermission = true
-                            },
                             onOpenSettings = {
                                 openUsageStatsSettings()
                             }
@@ -95,6 +90,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // 用户从设置返回后重新检查权限
-        recreate()
+        hasUsageStatsPermission = checkUsageStatsPermission()
+        if (!hasUsageStatsPermission) com.glassheart.fragilefocus.service.MonitorService.stop(this)
     }
 }

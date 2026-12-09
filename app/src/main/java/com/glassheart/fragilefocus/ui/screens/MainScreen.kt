@@ -32,16 +32,13 @@ import androidx.compose.ui.platform.LocalContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
+fun MainScreen(onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     
-    // TODO: 通过依赖注入获取PetManager
-    // val petManager: PetManager = hiltViewModel()
-    
-    // 临时模拟数据用于UI展示
-    var petState by remember { mutableStateOf<PetState>(PetState.Healthy) }
-    var hp by remember { mutableFloatStateOf(100f) }
-    
+    val manager = (context.applicationContext as com.glassheart.fragilefocus.FragileFocusApp).petManager
+    val petState by manager.petState.collectAsState()
+    val hp by manager.hp.collectAsState()
+
     // 启动监控服务
     LaunchedEffect(Unit) {
         MonitorService.start(context)
@@ -52,7 +49,7 @@ fun MainScreen() {
             TopAppBar(
                 title = { Text("Fragile Focus", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = { /* TODO: 打开设置 */ }) {
+                    IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "设置")
                     }
                 }
@@ -81,25 +78,9 @@ fun MainScreen() {
             
             Spacer(modifier = Modifier.height(16.dp))
             
-            // 调试按钮（用于模拟状态变化）
-            DebugControls(
-                onHealthy = { 
-                    petState = PetState.Healthy
-                    hp = 100f
-                },
-                onPoisoned = {
-                    petState = PetState.Poisoned("抖音")
-                    hp = 50f
-                },
-                onCritical = {
-                    petState = PetState.Critical
-                    hp = 20f
-                },
-                onDead = {
-                    petState = PetState.Dead("过度使用抖音", "抖音", 3600)
-                    hp = 0f
-                }
-            )
+            if (petState is PetState.Dead) {
+                Button(onClick = manager::revivePet) { Text("重新开始") }
+            }
         }
     }
 }
@@ -184,51 +165,6 @@ private fun HpBar(hp: Float) {
                         shape = RoundedCornerShape(12.dp)
                     )
             )
-        }
-    }
-}
-
-@Composable
-private fun DebugControls(
-    onHealthy: () -> Unit,
-    onPoisoned: () -> Unit,
-    onCritical: () -> Unit,
-    onDead: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp)
-        ) {
-            Text(
-                text = "⚙️ 调试控制",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(onClick = onHealthy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CustomColors.HealthyGreen)) {
-                    Text("健康", fontSize = 12.sp)
-                }
-                Button(onClick = onPoisoned, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CustomColors.PoisonedYellow)) {
-                    Text("中毒", fontSize = 12.sp)
-                }
-                Button(onClick = onCritical, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CustomColors.CriticalOrange)) {
-                    Text("濒死", fontSize = 12.sp)
-                }
-                Button(onClick = onDead, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CustomColors.DeadRed)) {
-                    Text("死亡", fontSize = 12.sp)
-                }
-            }
         }
     }
 }

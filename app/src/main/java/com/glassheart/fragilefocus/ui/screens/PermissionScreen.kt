@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PermissionScreen(
-    onPermissionGranted: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Scaffold(

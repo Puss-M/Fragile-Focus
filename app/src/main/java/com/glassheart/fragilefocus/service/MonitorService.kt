@@ -28,18 +28,17 @@ import javax.inject.Inject
  */
 class MonitorService : Service() {
     
-    @Inject
     lateinit var usageStatsPoller: UsageStatsPoller
     
-    @Inject
     lateinit var petManager: PetManager
     
+    private var started = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     
     override fun onCreate() {
         super.onCreate()
-        // TODO: 依赖注入初始化（需要Hilt/Dagger）
-        // 暂时先手动创建实例来演示逻辑
+        usageStatsPoller = UsageStatsPoller(applicationContext)
+        petManager = (application as com.glassheart.fragilefocus.FragileFocusApp).petManager
     }
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -48,7 +47,10 @@ class MonitorService : Service() {
         startForeground(NOTIFICATION_ID, notification)
         
         // 启动监控
-        startMonitoring()
+        if (!started) {
+            started = true
+            startMonitoring()
+        }
         
         return START_STICKY // 被杀后自动重启
     }
@@ -59,6 +61,7 @@ class MonitorService : Service() {
         super.onDestroy()
         usageStatsPoller.stopPolling()
         serviceScope.cancel()
+        petManager.onAppChanged(null)
     }
     
     /**
@@ -71,9 +74,7 @@ class MonitorService : Service() {
         // 监听前台App变化
         serviceScope.launch {
             usageStatsPoller.currentApp.collectLatest { packageName ->
-                packageName?.let {
-                    petManager.onAppChanged(it)
-                }
+                petManager.onAppChanged(packageName)
             }
         }
     }

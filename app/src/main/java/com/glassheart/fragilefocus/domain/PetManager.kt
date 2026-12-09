@@ -23,9 +23,10 @@ import kotlin.math.min
 class PetManager @Inject constructor(
     private val toxicityCalculator: ToxicityCalculator
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     
     // 宠物属性
+    private var observed = false
     private var currentHp: Float = MAX_HP
     private var birthTime: Long = System.currentTimeMillis()
     private var currentToxicApp: String? = null
@@ -48,9 +49,15 @@ class PetManager @Inject constructor(
      * 响应用户切换App事件
      * @param packageName 当前前台App包名
      */
-    fun onAppChanged(packageName: String) {
+    fun onAppChanged(packageName: String?) {
         if (_petState.value is PetState.Dead) return // 已死亡，不再响应
         
+        observed = packageName != null
+        if (packageName == null) {
+            currentToxicApp = null
+            updatePetState()
+            return
+        }
         val rule = toxicityCalculator.calculateToxicity(packageName)
         
         // 记录当前有毒App
@@ -68,7 +75,7 @@ class PetManager @Inject constructor(
             while (isActive) {
                 delay(1000) // 每秒更新
                 
-                if (_petState.value is PetState.Dead) continue
+                if (!observed || _petState.value is PetState.Dead) continue
                 
                 // 计算当前HP变化
                 val currentApp = currentToxicApp
@@ -98,7 +105,6 @@ class PetManager @Inject constructor(
      */
     private fun updatePetState() {
         val newState = when {
-            currentHp > 70f -> PetState.Healthy
             currentHp < 30f -> PetState.Critical
             currentToxicApp != null -> PetState.Poisoned(currentToxicApp!!)
             else -> PetState.Healthy

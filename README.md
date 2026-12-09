@@ -1,3 +1,15 @@
+## 真机演示：观察宠物而不是切换模拟按钮
+
+打开应用并授权查看使用情况，切换到规则中的短视频应用，再返回本应用。主屏与前台服务使用同一个宠物状态，观察 HP 和状态变化。撤销使用情况权限后返回，应显示引导页而不是循环重建页面；无有效观测时不扣血。所有判断都在本机进行。进程终止后 HP 会重置，暂未实现跨进程存档。
+
+无需 Android SDK 的事件回归检查（JDK）：
+```sh
+mkdir -p build/observation-check
+javac -d build/observation-check app/src/main/java/com/glassheart/fragilefocus/monitoring/ForegroundObservation.java tests/ForegroundObservationCheck.java
+java -cp build/observation-check ForegroundObservationCheck
+```
+五个断言覆盖进入、切换、旧应用迟到的退出、当前应用退出及无观测时退出。它们不替代真机上的权限和通知测试。
+
 # Fragile Focus (玻璃心) 🤢💔
 
 <p align="center">

@@ -2,6 +2,8 @@ package com.glassheart.fragilefocus.monitoring
 
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.app.AppOpsManager
+import android.os.PowerManager
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,10 +42,10 @@ class UsageStatsPoller @Inject constructor(
         
         scope.launch {
             while (isActive && isPolling) {
-                val foregroundApp = getForegroundApp()
-                if (foregroundApp != _currentApp.value && foregroundApp != null) {
-                    _currentApp.value = foregroundApp
-                }
+                val interactive = context.getSystemService(PowerManager::class.java).isInteractive
+                _currentApp.value = try {
+                    if (interactive && hasPermission()) getForegroundApp() else null
+                } catch (_: SecurityException) { null }
                 delay(POLL_INTERVAL_MS)
             }
         }
@@ -61,9 +63,9 @@ class UsageStatsPoller @Inject constructor(
      */
     private fun getForegroundApp(): String? {
         val time = System.currentTimeMillis()
-        val usageEvents = usageStatsManager.queryEvents(time - TIME_WINDOW_MS, time)
+        val usageEvents = usageStatsManager.queryEvents(time - TIME_WINDOW_MS, time) ?: return null
         
-        var foregroundApp: String? = null
+        var foregroundApp: String? = _currentApp.value
         
         while (usageEvents.hasNextEvent()) {
             val event = UsageEvents.Event()
@@ -71,7 +73,9 @@ class UsageStatsPoller @Inject constructor(
             
             // 查找最新的MOVE_TO_FOREGROUND事件
             if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                foregroundApp = event.packageName
+                foregroundApp = ForegroundObservation.transition(foregroundApp, event.packageName, true)
+            } else if (event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND) {
+                foregroundApp = ForegroundObservation.transition(foregroundApp, event.packageName, false)
             }
         }
         
@@ -82,13 +86,10 @@ class UsageStatsPoller @Inject constructor(
      * 检查是否有UsageStats权限
      */
     fun hasPermission(): Boolean {
-        val time = System.currentTimeMillis()
-        val stats = usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            time - 1000 * 10,
-            time
-        )
-        return stats != null && stats.isNotEmpty()
+        val ops = context.getSystemService(AppOpsManager::class.java)
+        @Suppress("DEPRECATION")
+        return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
     }
     
     companion object {
